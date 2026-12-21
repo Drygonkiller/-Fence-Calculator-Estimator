@@ -17,3 +17,5 @@ android/app/release/
 .DS_Store
 *.iml
 .idea/
+
+android/.kotlin/
