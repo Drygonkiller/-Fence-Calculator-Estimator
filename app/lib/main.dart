@@ -1,12 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'screens/home_screen.dart';
 
-/// Fence Calculator & Estimator — Milestone 1.
-///
-/// Offline fence material calculator with saved projects.
-/// No ads, no Firebase, no backend, no login in M1.
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  MobileAds.instance.initialize();
   runApp(const FenceCalculatorApp());
 }
 
@@ -19,6 +18,7 @@ class FenceCalculatorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      debugShowCheckedModeBanner: false,
       title: 'Fence Calculator & Estimator',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(

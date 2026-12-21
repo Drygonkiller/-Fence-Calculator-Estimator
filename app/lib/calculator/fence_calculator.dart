@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 /// Pure calculation logic for Fence Calculator & Estimator.
 ///
 /// No Flutter, no database, no I/O here — so it can be unit-tested alone.
@@ -20,6 +18,10 @@ import 'dart:math' as math;
 class FenceCalculation {
   const FenceCalculation({
     required this.sections,
+    required this.materials,
+    required this.labour,
+    required this.tax,
+    required this.markup,
     required this.linePosts,
     required this.gatePosts,
     required this.totalPosts,
@@ -41,6 +43,7 @@ class FenceCalculation {
     required this.hasPrices,
   });
 
+  final double materials, labour, tax, markup;
   final int sections;
   final int linePosts;
   final int gatePosts;
@@ -87,6 +90,12 @@ class FenceCalculator {
     required double wirePricePerUnit,
     required double concreteBagPrice,
     required double gatePrice,
+    List<double> runs = const [],
+    int? sharedCorners,
+    double hours = 0,
+    double rate = 0,
+    double taxPercent = 0,
+    double markupPercent = 0,
   }) {
     if (length.isNaN || length <= 0) {
       throw ArgumentError('Fence length must be greater than 0.');
@@ -100,11 +109,18 @@ class FenceCalculator {
     if (panelWidth.isNaN || panelWidth <= 0) {
       throw ArgumentError('Panel width must be greater than 0.');
     }
-    final int safeGates = gates.clamp(0, 10);
+    final lengths = runs.isEmpty ? [length] : runs;
+    if (lengths.any((v) => !v.isFinite || v <= 0)) {
+      throw ArgumentError('Invalid run length');
+    }
+    length = lengths.reduce((a, b) => a + b);
+    final safeGates = gates.clamp(0, 10 * lengths.length);
     final double safeWaste = wastePercent.clamp(0, 25);
 
-    final int sections = (length / spacing).ceil();
-    final int linePosts = sections + 1;
+    final int sections =
+        lengths.fold<int>(0, (sum, v) => sum + (v / spacing).ceil());
+    final int linePosts =
+        sections + lengths.length - (sharedCorners ?? lengths.length - 1);
     final int gatePosts = safeGates * 2;
     final int totalPosts = linePosts + gatePosts;
 
@@ -115,8 +131,7 @@ class FenceCalculator {
     final double picketPitch = isMetric
         ? (picketWidth + picketGap) / 1000.0
         : (picketWidth + picketGap) / 12.0;
-    final int pickets =
-        picketPitch > 0 ? (length / picketPitch).ceil() : 0;
+    final int pickets = picketPitch > 0 ? (length / picketPitch).ceil() : 0;
 
     // Rails: 2 per section up to 6 ft / 1.8 m, else 3. Not for Chain Link.
     final double heightLimit = isMetric ? 1.8 : 6.0;
@@ -127,8 +142,7 @@ class FenceCalculator {
     // Chain Link wire: length is the wire length; rolls are 50 ft / 15 m.
     final double wireLength = isChainLink ? length : 0;
     final double rollLength = isMetric ? 15.0 : 50.0;
-    final int wireRolls =
-        isChainLink ? (wireLength / rollLength).ceil() : 0;
+    final int wireRolls = isChainLink ? (wireLength / rollLength).ceil() : 0;
 
     final int concreteBags = totalPosts * 1;
 
@@ -142,25 +156,33 @@ class FenceCalculator {
     final double wireWithWaste = wireLength + wireWaste;
 
     final bool isPanelType = fenceType != 'Wood Picket' && !isChainLink;
-    final double totalCost = (totalPosts * postPrice) +
+    final double materials = (totalPosts * postPrice) +
         (isPanelType ? panels * panelPrice : 0) +
         (fenceType == 'Wood Picket' ? picketsWithWaste * picketPrice : 0) +
         (railsWithWaste * railPrice) +
         (wireWithWaste * wirePricePerUnit) +
         (concreteBags * concreteBagPrice) +
         (safeGates * gatePrice);
-    final bool hasPrices = postPrice > 0 ||
+    final labour = hours * rate,
+        tax = materials * taxPercent / 100,
+        markup = (materials + labour) * markupPercent / 100;
+    final totalCost = materials + labour + tax + markup;
+    final bool hasPrices = labour > 0 ||
+        postPrice > 0 ||
         panelPrice > 0 ||
         picketPrice > 0 ||
         railPrice > 0 ||
         wirePricePerUnit > 0 ||
         concreteBagPrice > 0 ||
         gatePrice > 0;
-    final double costPerUnitLength =
-        length > 0 ? totalCost / length : 0;
+    final double costPerUnitLength = length > 0 ? totalCost / length : 0;
 
     return FenceCalculation(
       sections: sections,
+      materials: materials,
+      labour: labour,
+      tax: tax,
+      markup: markup,
       linePosts: linePosts,
       gatePosts: gatePosts,
       totalPosts: totalPosts,
@@ -220,8 +242,7 @@ class FenceCalculator {
         '(cut materials only)');
     if (result.hasPrices) {
       buf.writeln('Total cost: ${money(result.totalCost)}');
-      buf.writeln(
-          'Cost per $unitLabel: ${money(result.costPerUnitLength)}');
+      buf.writeln('Cost per $unitLabel: ${money(result.costPerUnitLength)}');
     }
     buf.writeln('Estimates for planning only. Check local codes and '
         'supplier prices before ordering.');

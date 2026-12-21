@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../ads.dart';
+import '../report.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../calculator/fence_calculator.dart';
@@ -33,25 +35,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
   void _compute() {
     try {
-      _result = FenceCalculator.calculate(
-        length: _project.length,
-        height: _project.height,
-        spacing: _project.spacing,
-        panelWidth: _project.panelWidth,
-        picketWidth: _project.picketWidth,
-        picketGap: _project.picketGap,
-        gates: _project.gates,
-        wastePercent: _project.wastePercent,
-        isMetric: _project.isMetric,
-        fenceType: _project.fenceType,
-        postPrice: _project.postPrice,
-        panelPrice: _project.panelPrice,
-        picketPrice: _project.picketPrice,
-        railPrice: _project.railPrice,
-        wirePricePerUnit: _project.wirePricePerUnit,
-        concreteBagPrice: _project.concreteBagPrice,
-        gatePrice: _project.gatePrice,
-      );
+      _result = _project.estimate();
       _error = null;
     } on ArgumentError catch (e) {
       _error = e.message;
@@ -60,9 +44,10 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
   Future<void> _save({required bool asNew}) async {
     final FenceProject toSave =
-        asNew ? _project.copyWith(id: null) : _project;
-    final FenceProject saved =
-        await DatabaseHelper.instance.save(toSave);
+        asNew ? _project.copyWith(fresh: true) : _project;
+    final FenceProject saved = await DatabaseHelper.instance.save(toSave);
+    if (!mounted) return;
+    afterSave();
     setState(() {
       _project = saved;
       _saved = true;
@@ -83,7 +68,11 @@ class _ResultsScreenState extends State<ResultsScreen> {
       result: _result,
       wastePercent: _project.wastePercent,
     );
-    await Share.share(text, subject: 'Fence estimate — ${_project.name}');
+    await Share.share(
+        _project.currency == "USD"
+            ? text
+            : text.replaceAll(r'$', "${_project.currency} "),
+        subject: 'Fence estimate — ${_project.name}');
   }
 
   Future<void> _edit() async {
@@ -96,28 +85,35 @@ class _ResultsScreenState extends State<ResultsScreen> {
   }
 
   Widget _row(String label, String value, {String? cost}) {
-    return ListTile(
-      title: Text(label),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: <Widget>[
-          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+    return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(label)),
+            Flexible(
+                child: Text(value,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontWeight: FontWeight.bold)))
+          ]),
           if (cost != null)
-            Text(cost, style: const TextStyle(color: Colors.black54)),
-        ],
-      ),
-    );
+            Text(cost, style: const TextStyle(color: Colors.black54))
+        ]));
   }
 
   String _lineCost(double unitPrice, num qty) =>
-      unitPrice > 0 ? FenceCalculator.money(unitPrice * qty) : '';
+      '${_project.money(unitPrice)} each · ${_project.money(unitPrice * qty)}';
 
   @override
   Widget build(BuildContext context) {
     final String unit = _project.unitLabel;
     return Scaffold(
-      appBar: AppBar(title: Text(_project.name)),
+      bottomNavigationBar: const TestBanner(),
+      appBar: AppBar(title: Text(_project.name), actions: [
+        IconButton(
+            tooltip: 'Home',
+            onPressed: () => Navigator.popUntil(context, (r) => r.isFirst),
+            icon: const Icon(Icons.home))
+      ]),
       body: _error != null
           ? Center(
               child: Padding(
@@ -157,7 +153,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   _row(
                     'Pickets',
                     '${_result.pickets} + ${_result.picketWaste} waste'
-                    ' = ${_result.picketsWithWaste}',
+                        ' = ${_result.picketsWithWaste}',
                     cost: _lineCost(
                         _project.picketPrice, _result.picketsWithWaste),
                   )
@@ -169,14 +165,14 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   ),
                 if (_project.fenceType == 'Chain Link') ...<Widget>[
                   const Text('Wire',
-                      style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold)),
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   _row(
                     'Wire',
                     '${_result.wireLength.toStringAsFixed(1)} $unit'
-                    ' + ${_result.wireWaste.toStringAsFixed(1)} waste',
-                    cost: _lineCost(_project.wirePricePerUnit,
-                        _result.wireWithWaste),
+                        ' + ${_result.wireWaste.toStringAsFixed(1)} waste',
+                    cost: _lineCost(
+                        _project.wirePricePerUnit, _result.wireWithWaste),
                   ),
                   _row('Wire rolls (50 ft / 15 m)', '${_result.wireRolls}'),
                 ],
@@ -186,9 +182,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 _row(
                   'Rails (${_result.railsPerSection} per section)',
                   '${_result.rails} + ${_result.railWaste} waste'
-                  ' = ${_result.railsWithWaste}',
-                  cost: _lineCost(
-                      _project.railPrice, _result.railsWithWaste),
+                      ' = ${_result.railsWithWaste}',
+                  cost: _lineCost(_project.railPrice, _result.railsWithWaste),
                 ),
                 const Text('Concrete',
                     style:
@@ -208,28 +203,28 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   cost: _lineCost(_project.gatePrice, _project.gates),
                 ),
                 const Divider(),
-                if (_result.hasPrices) ...<Widget>[
+                Text(
+                    'Slope: ${_project.slope} • ${_project.runs.length} run(s)'),
+                if (_result.labour + _result.tax + _result.markup > 0) ...[
+                  for (final e in breakdown(_result).entries)
+                    _row(e.key, _project.money(e.value))
+                ],
+                ...<Widget>[
                   ListTile(
-                    title: const Text('Total cost',
+                    title: const Text('Grand total',
                         style: TextStyle(
                             fontSize: 18, fontWeight: FontWeight.bold)),
                     trailing: Text(
-                      FenceCalculator.money(_result.totalCost),
+                      _project.money(_result.totalCost),
                       style: const TextStyle(
                           fontSize: 20, fontWeight: FontWeight.bold),
                     ),
                   ),
                   ListTile(
                     title: Text('Cost per $unit'),
-                    trailing: Text(FenceCalculator.money(
-                        _result.costPerUnitLength)),
+                    trailing: Text(_project.money(_result.costPerUnitLength)),
                   ),
-                ] else
-                  const ListTile(
-                    title: Text('Add prices to see cost'),
-                    subtitle: Text(
-                        'All material quantities are shown above.'),
-                  ),
+                ],
                 const SizedBox(height: 8),
                 Text(
                   'Waste ${_project.wastePercent.toStringAsFixed(0)}% '
@@ -238,6 +233,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   style: const TextStyle(color: Colors.black54),
                 ),
                 const SizedBox(height: 16),
+                OutlinedButton(
+                    onPressed: () => sharePdf(_project, _result),
+                    child: const Text('Share PDF')),
                 SizedBox(
                   height: 52,
                   child: ElevatedButton(
@@ -247,23 +245,24 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Row(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Expanded(
+                    SizedBox(
                       child: OutlinedButton(
                         onPressed: () => _save(asNew: true),
                         child: const Text('Save As New'),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
+                    SizedBox(
                       child: OutlinedButton(
                         onPressed: _share,
-                        child: const Text('Share'),
+                        child: const Text('Share Text'),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
+                    SizedBox(
                       child: OutlinedButton(
                         onPressed: _edit,
                         child: const Text('Edit Inputs'),

@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../ads.dart';
+import 'settings.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../calculator/fence_calculator.dart';
 import '../database/database_helper.dart';
@@ -28,8 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
-    final List<FenceProject> projects =
-        await DatabaseHelper.instance.getAll();
+    final List<FenceProject> projects = await DatabaseHelper.instance.getAll();
     if (!mounted) return;
     setState(() {
       _projects = projects;
@@ -37,11 +38,14 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  String search = '', sort = 'Date';
   Future<void> _openNew() async {
+    final defaults = await DatabaseHelper.instance.defaults();
+    if (!mounted) return;
     await Navigator.push<bool>(
       context,
       MaterialPageRoute<bool>(
-        builder: (_) => const ProjectFormScreen(),
+        builder: (_) => ProjectFormScreen(existing: defaults),
       ),
     );
     await _load();
@@ -100,30 +104,30 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> rename(FenceProject p) async {
+    var name = p.name;
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+                title: const Text('Rename project'),
+                content: TextFormField(
+                    initialValue: name, onChanged: (v) => name = v.trim()),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(c, true),
+                      child: const Text('Rename'))
+                ]));
+    if (ok == true && name.isNotEmpty) {
+      await DatabaseHelper.instance.save(p.copyWith(name: name));
+      await _load();
+    }
+  }
+
   String _subtitle(FenceProject project) {
     try {
-      final FenceCalculation result = FenceCalculator.calculate(
-        length: project.length,
-        height: project.height,
-        spacing: project.spacing,
-        panelWidth: project.panelWidth,
-        picketWidth: project.picketWidth,
-        picketGap: project.picketGap,
-        gates: project.gates,
-        wastePercent: project.wastePercent,
-        isMetric: project.isMetric,
-        fenceType: project.fenceType,
-        postPrice: project.postPrice,
-        panelPrice: project.panelPrice,
-        picketPrice: project.picketPrice,
-        railPrice: project.railPrice,
-        wirePricePerUnit: project.wirePricePerUnit,
-        concreteBagPrice: project.concreteBagPrice,
-        gatePrice: project.gatePrice,
-      );
-      final String cost = result.hasPrices
-          ? ' • ${FenceCalculator.money(result.totalCost)}'
-          : '';
+      final FenceCalculation result = project.estimate();
+      final String cost =
+          result.hasPrices ? ' • ${project.money(result.totalCost)}' : '';
       return '${project.fenceType} • '
           '${project.length.toStringAsFixed(0)} ${project.unitLabel}'
           ' • ${result.totalPosts} posts$cost';
@@ -134,8 +138,47 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final shown =
+        _projects.where((p) => p.name.toLowerCase().contains(search)).toList();
+    if (sort == 'Name') {
+      shown
+          .sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    }
+    if (sort == 'Cost') {
+      shown.sort(
+          (a, b) => b.estimate().totalCost.compareTo(a.estimate().totalCost));
+    }
     return Scaffold(
+      bottomNavigationBar: const TestBanner(),
       appBar: AppBar(
+        actions: [
+          IconButton(
+              tooltip: 'Settings',
+              onPressed: () => settings(context),
+              icon: const Icon(Icons.settings))
+        ],
+        bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(68),
+            child: Container(
+                color: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(children: [
+                  Expanded(
+                      child: TextField(
+                          decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.search),
+                              hintText: 'Search projects'),
+                          onChanged: (v) =>
+                              setState(() => search = v.toLowerCase()))),
+                  DropdownButton(
+                      value: sort,
+                      items: [
+                        for (final x in ['Date', 'Name', 'Cost'])
+                          DropdownMenuItem(value: x, child: Text(x))
+                      ],
+                      onChanged: (v) => setState(() => sort = v!))
+                ]))),
         title: const Text('Fence Calculator & Estimator'),
       ),
       body: _loading
@@ -152,18 +195,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 )
               : ListView.builder(
-                  itemCount: _projects.length,
+                  itemCount: shown.length,
                   itemBuilder: (BuildContext context, int index) {
-                    final FenceProject project = _projects[index];
+                    final FenceProject project = shown[index];
                     return Card(
                       margin: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 6),
                       child: ListTile(
                         title: Text(project.name),
-                        subtitle: Text(_subtitle(project)),
+                        subtitle: Text(
+                            '${_subtitle(project)}\n${project.updatedAt.toString().split(" ").first}'),
                         trailing: PopupMenuButton<String>(
                           onSelected: (String value) {
-                            if (value == 'edit') {
+                            if (value == 'rename') {
+                              rename(project);
+                            } else if (value == 'edit') {
                               _editProject(project);
                             } else if (value == 'duplicate') {
                               _duplicateProject(project);
@@ -173,10 +219,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                           itemBuilder: (_) => const <PopupMenuEntry<String>>[
                             PopupMenuItem(
-                                value: 'edit', child: Text('Edit')),
+                                value: 'rename', child: Text('Rename')),
+                            PopupMenuItem(value: 'edit', child: Text('Edit')),
                             PopupMenuItem(
-                                value: 'duplicate',
-                                child: Text('Duplicate')),
+                                value: 'duplicate', child: Text('Duplicate')),
                             PopupMenuItem(
                                 value: 'delete', child: Text('Delete')),
                           ],

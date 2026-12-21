@@ -13,13 +13,19 @@ dependencies:
   sqflite: ^2.3.3+1
   path_provider: ^2.1.4
   path: ^1.9.0
-  # Share the results summary as plain text. No PDF in M1.
+  # Share the results summary as plain text.
+  material_ui: ^1.14.0
   share_plus: ^10.0.2
+  pdf: ^3.14.0
+  printing: ^6.0.0
+  google_mobile_ads: ^9.3.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  sqflite_common_ffi: 2.3.6
+  sqlite3: 2.9.4
 
 flutter:
   uses-material-design: true

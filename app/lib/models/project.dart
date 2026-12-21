@@ -1,3 +1,6 @@
+import 'dart:convert';
+import '../calculator/fence_calculator.dart';
+
 /// One saved fence project. Stored locally with sqflite, never uploaded.
 ///
 /// All lengths are in the project's own unit: feet when [isMetric] is
@@ -6,6 +9,7 @@
 class FenceProject {
   FenceProject({
     this.id,
+    this.options = const {},
     required this.name,
     required this.fenceType,
     required this.length,
@@ -40,6 +44,40 @@ class FenceProject {
     'Aluminium / Ornamental',
   ];
 
+  final Map<String, dynamic> options;
+  String get currency => options['currency'] ?? 'USD';
+  String money(num n) =>
+      (currency == 'USD' ? r'$' : '$currency ') + n.toStringAsFixed(2);
+  String get slope => options['slope'] ?? 'Step';
+  List get runs =>
+      options['runs'] ??
+      [
+        [length, gates, false]
+      ];
+  FenceCalculation estimate() => FenceCalculator.calculate(
+      runs: [for (final r in runs) (r[0] as num).toDouble()],
+      sharedCorners: runs.skip(1).where((r) => r[2] == true).length,
+      hours: options['hours'] ?? 0.0,
+      rate: options['rate'] ?? 0.0,
+      taxPercent: options['tax'] ?? 0.0,
+      markupPercent: options['markup'] ?? 0.0,
+      length: length,
+      height: height,
+      spacing: spacing,
+      panelWidth: panelWidth,
+      picketWidth: picketWidth,
+      picketGap: picketGap,
+      gates: gates,
+      wastePercent: wastePercent,
+      isMetric: isMetric,
+      fenceType: fenceType,
+      postPrice: postPrice,
+      panelPrice: panelPrice,
+      picketPrice: picketPrice,
+      railPrice: railPrice,
+      wirePricePerUnit: wirePricePerUnit,
+      concreteBagPrice: concreteBagPrice,
+      gatePrice: gatePrice);
   final int? id;
   final String name;
   final String fenceType;
@@ -68,6 +106,8 @@ class FenceProject {
 
   FenceProject copyWith({
     int? id,
+    Map<String, dynamic>? options,
+    bool fresh = false,
     String? name,
     String? fenceType,
     double? length,
@@ -89,7 +129,8 @@ class FenceProject {
     bool? isMetric,
   }) {
     return FenceProject(
-      id: id ?? this.id,
+      id: fresh ? null : id ?? this.id,
+      options: options ?? this.options,
       name: name ?? this.name,
       fenceType: fenceType ?? this.fenceType,
       length: length ?? this.length,
@@ -142,6 +183,7 @@ class FenceProject {
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'id': id,
+      'options': jsonEncode(options),
       'name': name,
       'fenceType': fenceType,
       'length': length,
@@ -168,6 +210,7 @@ class FenceProject {
 
   factory FenceProject.fromMap(Map<String, dynamic> map) {
     return FenceProject(
+      options: jsonDecode(map['options'] ?? '{}'),
       id: map['id'] as int?,
       name: map['name'] as String,
       fenceType: map['fenceType'] as String,
@@ -188,10 +231,8 @@ class FenceProject {
       concreteBagPrice: (map['concreteBagPrice'] as num).toDouble(),
       gatePrice: (map['gatePrice'] as num).toDouble(),
       isMetric: (map['isMetric'] as int) == 1,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(
-          map['createdAt'] as int),
-      updatedAt: DateTime.fromMillisecondsSinceEpoch(
-          map['updatedAt'] as int),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int),
     );
   }
 }

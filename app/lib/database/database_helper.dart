@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -6,13 +7,13 @@ import '../models/project.dart';
 /// Local sqflite storage for saved fence projects.
 ///
 /// Everything stays on the phone. No cloud, no account, no sync.
-/// One table, one database file: `fence_calculator.db`.
+/// One database file: `fence_calculator.db`.
 class DatabaseHelper {
   DatabaseHelper._();
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _dbName = 'fence_calculator.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
   static const String tableProjects = 'projects';
 
   Database? _db;
@@ -29,6 +30,7 @@ class DatabaseHelper {
     return openDatabase(
       path,
       version: _dbVersion,
+      onUpgrade: (db, old, v) => upgrade(db),
       onCreate: (Database db, int version) async {
         await db.execute('''
           CREATE TABLE $tableProjects (
@@ -56,8 +58,28 @@ class DatabaseHelper {
             updatedAt INTEGER NOT NULL
           )
         ''');
+        await upgrade(db);
       },
     );
+  }
+
+  static Future<void> upgrade(Database db) async {
+    await db.execute('ALTER TABLE projects ADD COLUMN options TEXT');
+    await db.execute(
+        'CREATE TABLE price_book (id INTEGER PRIMARY KEY, data TEXT NOT NULL)');
+  }
+
+  Future<FenceProject> defaults() async {
+    final rows = await (await database).query('price_book');
+    return rows.isEmpty
+        ? FenceProject.defaults()
+        : FenceProject.fromMap(jsonDecode(rows.first['data'] as String));
+  }
+
+  Future<void> setDefaults(FenceProject p) async {
+    await (await database).insert(
+        'price_book', {'id': 1, 'data': jsonEncode(p.toMap())},
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Inserts a new project and returns it with its new id.
@@ -65,7 +87,7 @@ class DatabaseHelper {
     final Database db = await database;
     final Map<String, dynamic> map = project.toMap()..remove('id');
     final int id = await db.insert(tableProjects, map);
-    return project.copyWith(id: id);
+    return FenceProject.fromMap({...map, 'id': id});
   }
 
   /// Updates an existing project (must have an id). Returns rows changed.
@@ -113,7 +135,7 @@ class DatabaseHelper {
   /// Duplicates a project under a new name ("<name> (copy)").
   Future<FenceProject> duplicate(FenceProject project) async {
     final FenceProject copy = project.copyWith(
-      id: null,
+      fresh: true,
       name: '${project.name} (copy)',
     );
     return insert(copy);
