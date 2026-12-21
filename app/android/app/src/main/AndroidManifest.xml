@@ -1,0 +1,35 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      Fence Calculator & Estimator — Milestone 1.
+      Package: com.praveen.fencecalculator
+      Label: Fence Calculator & Estimator
+      M1 is fully offline: only INTERNET is listed because Flutter tooling
+      expects it; the app itself makes no network calls, has no ads and
+      no analytics. Remove INTERNET in a later milestone if desired.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:label="Fence Calculator & Estimator"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+</manifest>

@@ -1,0 +1,25 @@
+name: fence_calculator
+description: "Fence Calculator & Estimator — offline fence material calculator with saved projects. Posts, panels, wire, gates, waste allowance and cost estimates."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Local storage for saved projects. No cloud, no account.
+  sqflite: ^2.3.3+1
+  path_provider: ^2.1.4
+  path: ^1.9.0
+  # Share the results summary as plain text. No PDF in M1.
+  share_plus: ^10.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

@@ -1,0 +1,12 @@
+PASS: 1. 150ft/8ft -> 19 sections, 20 line posts, 20 total got sections=19 line=20 total=20
+PASS: 2. +1 gate -> 2 gate posts, 22 total got gate=2 total=22
+PASS: 3. 150ft / 8ft panel -> 19 panels got panels=19
+PASS: 4. Waste 10% on pickets (219+22=241), never on posts (14) got pickets=219 waste=22 total=241 posts=14
+PASS: 5. Cost 20x$10 + 19x$50 = $1150, $7.67/ft got total=$1150 per_ft=$7.67
+PASS: 6. Chain Link 100ft -> 100ft wire, 2 rolls, 0 rails got wire=100 rolls=2 rails=0
+PASS: 7. Rails: 6ft -> 2/section (38), 8ft -> 3/section (57) got 6ft=2/38 8ft=3/57
+PASS: 8. Length 0 raises error (no divide-by-zero) raised: Fence length must be greater than 0.
+
+Result: 8/8 passed, 0 failed
+Backyard Test (150ft Wood Privacy, 1 gate, $10 post, $50 panel):
+  line_posts=20 gate_posts=2 total_posts=22 panels=19 total=$1170 per_ft=$7.80
