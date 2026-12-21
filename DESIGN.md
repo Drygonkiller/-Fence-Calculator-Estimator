@@ -73,6 +73,7 @@ Keep all 8 M1 tests, plus:
 - Short description: Fence material & cost calculator: posts, panels, wire, gates.
 - Long description must repeat: fence calculator, fence cost calculator, fence estimator, posts, panels, pickets, rails, wire, concrete, gates, waste, saved projects, offline.
 - Category: Tools. No claim of IRD / code approval. Disclaimer in listing: estimates for planning only.
+- Tags (managed, in order — first 5 go in Play Console > Store presence > Manage tags): fence calculator, fence cost calculator, fence estimator, fence material calculator, fence post calculator. Extra keywords for the long description only: picket fence calculator, privacy fence cost calculator, chain link fence calculator. Full listing in PLAY-LISTING.md.
 
 ## 12. What final does NOT do
 No GPS walk, no 3D view, no account, no cloud sync, no login, no camera measurement, no supplier API. Labour/tax/markup are simple inputs only, not a quote system.
